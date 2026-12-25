@@ -1,0 +1,1 @@
+Zebra dump used for tools/parity.js: zebra commit 6321853 (2026-12-18), zebra-chain via path dependency, Zebra Cargo.lock and rust-toolchain 1.100.0. Result 2026-12-20: 61776 comparisons, 0 differences.

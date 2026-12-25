@@ -1,0 +1,7 @@
+{
+  "name": "zip237-sim",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": { "test": "node --test", "graphs": "node src/cli.js" }
+}

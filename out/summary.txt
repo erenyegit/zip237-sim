@@ -1,0 +1,75 @@
+ZIP 237 simulation, Mainnet. Assumes 100 ZEC/day removed from NU7 activation.
+NSM reissuance height: 8939664
+
+Halving  2 at block   3543405 (from the simulation start, part of the period):
+  NSM subsidies:     134842967887005 (~ 1348429.679 ZEC, 0.52083333 to 0.52083333 ZEC per block)
+  legacy subsidies:  134842967887005 (~ 1348429.679 ZEC)
+  difference:                      0 (~ 0.000 ZEC), NSM/legacy: 1.0000
+  removed in period:   7491276041666 (~ 74912.760 ZEC)
+Halving  3 at block   6132390:
+  NSM subsidies:     136284865387791 (~ 1362848.654 ZEC, 0.26041666 to 0.28389699 ZEC per block)
+  legacy subsidies:  131249996640000 (~ 1312499.966 ZEC)
+  difference:          5034868747791 (~ 50348.687 ZEC), NSM/legacy: 1.0384
+  removed in period:  14583333333334 (~ 145833.333 ZEC)
+Halving  4 at block  11172390:
+  NSM subsidies:      78225039358017 (~ 782250.394 ZEC, 0.15368866 to 0.15641569 ZEC per block)
+  legacy subsidies:   65624998320000 (~ 656249.983 ZEC)
+  difference:         12600041038017 (~ 126000.410 ZEC), NSM/legacy: 1.1920
+  removed in period:  14583333333333 (~ 145833.333 ZEC)
+Halving  5 at block  16212390:
+  NSM subsidies:      46404037911050 (~ 464040.379 ZEC, 0.09131152 to 0.09267523 ZEC per block)
+  legacy subsidies:   32812496640000 (~ 328124.966 ZEC)
+  difference:         13591541271050 (~ 135915.413 ZEC), NSM/legacy: 1.4142
+  removed in period:  14583333333333 (~ 145833.333 ZEC)
+Halving  6 at block  21252390:
+  NSM subsidies:      30493612654333 (~ 304936.127 ZEC, 0.06012315 to 0.06080511 ZEC per block)
+  legacy subsidies:   16406248320000 (~ 164062.483 ZEC)
+  difference:         14087364334333 (~ 140873.643 ZEC), NSM/legacy: 1.8587
+  removed in period:  14583333333334 (~ 145833.333 ZEC)
+Halving  7 at block  26292390:
+  NSM subsidies:      22538436504387 (~ 225384.365 ZEC, 0.04452907 to 0.04487010 ZEC per block)
+  legacy subsidies:    8203124160000 (~ 82031.242 ZEC)
+  difference:         14335312344387 (~ 143353.123 ZEC), NSM/legacy: 2.7475
+  removed in period:  14583333333333 (~ 145833.333 ZEC)
+Halving  8 at block  31332390:
+  NSM subsidies:      18560866671493 (~ 185608.667 ZEC, 0.03673208 to 0.03690262 ZEC per block)
+  legacy subsidies:    4101562080000 (~ 41015.621 ZEC)
+  difference:         14459304591493 (~ 144593.046 ZEC), NSM/legacy: 4.5253
+  removed in period:  14583333333333 (~ 145833.333 ZEC)
+Halving  9 at block  36372390:
+  NSM subsidies:      16572090877458 (~ 165720.909 ZEC, 0.03283361 to 0.03291889 ZEC per block)
+  legacy subsidies:    2050781040000 (~ 20507.810 ZEC)
+  difference:         14521309837458 (~ 145213.098 ZEC), NSM/legacy: 8.0809
+  removed in period:  14583333333334 (~ 145833.333 ZEC)
+Halving 10 at block  41412390:
+  NSM subsidies:      15577705022055 (~ 155777.050 ZEC, 0.03088438 to 0.03092703 ZEC per block)
+  legacy subsidies:    1025388000000 (~ 10253.880 ZEC)
+  difference:         14552317022055 (~ 145523.170 ZEC), NSM/legacy: 15.1920
+  removed in period:  14583333333333 (~ 145833.333 ZEC)
+Halving 11 at block  46452390:
+  NSM subsidies:      15080516896090 (~ 150805.169 ZEC, 0.02990978 to 0.02993110 ZEC per block)
+  legacy subsidies:     512694000000 (~ 5126.940 ZEC)
+  difference:         14567822896090 (~ 145678.229 ZEC), NSM/legacy: 29.4143
+  removed in period:  14583333333333 (~ 145833.333 ZEC)
+Halving 12 at block  51492390:
+  NSM subsidies:      14831921453517 (~ 148319.215 ZEC, 0.02942247 to 0.02943314 ZEC per block)
+  legacy subsidies:     256344480000 (~ 2563.445 ZEC)
+  difference:         14575576973517 (~ 145755.770 ZEC), NSM/legacy: 57.8593
+  removed in period:  14583333333334 (~ 145833.333 ZEC)
+Halving 13 at block  56532390:
+  NSM subsidies:      14707626823600 (~ 147076.268 ZEC, 0.02917883 to 0.02918416 ZEC per block)
+  legacy subsidies:     128172240000 (~ 1281.722 ZEC)
+  difference:         14579454583600 (~ 145794.546 ZEC), NSM/legacy: 114.7489
+  removed in period:  14583333333333 (~ 145833.333 ZEC)
+Halving 14 at block  61572390:
+  NSM subsidies:      14645477272872 (~ 146454.773 ZEC, 0.02905700 to 0.02905967 ZEC per block)
+  legacy subsidies:      64083600000 (~ 640.836 ZEC)
+  difference:         14581393672872 (~ 145813.937 ZEC), NSM/legacy: 228.5371
+  removed in period:  14583333333333 (~ 145833.333 ZEC)
+Halving 15 at block  66612390 (cut at the end height 70637610):
+  NSM subsidies:      11671815146077 (~ 116718.151 ZEC, 0.02899609 to 0.02899722 ZEC per block)
+  legacy subsidies:      25588329897 (~ 255.883 ZEC)
+  difference:         11646226816180 (~ 116462.268 ZEC), NSM/legacy: 456.1382
+  removed in period:  11647051504630 (~ 116470.515 ZEC)
+
+End height 70637610: NSM Value Balance 210426.519 ZEC, Issued Supply 20789188.251 ZEC

@@ -1,0 +1,12 @@
+[package]
+name = "zip237-parity"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# Point this at a Zebra checkout (the dump used commit 6321853) and copy its
+# Cargo.lock and rust-toolchain.toml here before building.
+zebra-chain = { path = "../zebra-main-tree/zebra-chain" }
+
+[workspace]

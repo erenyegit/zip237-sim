@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZIP 237 simulator: NSM issuance</title>
+<meta name="description" content="Interactive, exact simulator of Zcash's Network Sustainability Mechanism (ZIP 237): how ZEC removed from circulation is reissued on top of the halving schedule.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f0f0d'/%3E%3Cpath d='M10 22 L10 10 L16 16 L22 10 L22 22' fill='none' stroke='%23e8e4d9' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* sampled from the reference: #0f0f0d background, #1a1916 cards, #e8e4d9 text, #9a938d gray, #eab309 amber */
+    --bg: #0f0f0d; --surface: #1a1916; --surface-2: #1f1e1a; --text: #e8e4d9; --muted: #9a938d; --line: #2a2924;
+    --grid: #232220; --axis: #4f4e48; --card: #1a1916;
+    --accent: #eab309; --accent-soft: rgba(234, 179, 9, .14); --accent-ink: #1a1a1a; --series2: #9a938d;
+    --ok: #a7d39a; --busy: #eab309; --err: #f08a80;
+    --radius: 12px; --shadow: none;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px; line-height: 1.55; font-optical-sizing: auto;
+  }
+  header, main, footer { max-width: 1416px; margin: 0 auto; padding: 0 24px; }
+  a { color: inherit; text-decoration-color: var(--axis); text-underline-offset: 2px; }
+  a:hover { text-decoration-color: var(--text); }
+  h1, h2, h3 { margin: 0; letter-spacing: -0.01em; }
+  h1 { font-size: 34px; font-weight: 500; line-height: 1.15; }
+  h2 { font-size: 17px; font-weight: 500; }
+  .num, .v, td, .tick, .tip, .fact b { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+
+  /* ---- header ---- */
+  header { padding: 56px 24px 12px; }
+  .eyebrow { font-size: 13px; font-weight: 500; letter-spacing: .02em; color: var(--muted); margin-bottom: 12px; }
+  .lede { color: var(--muted); font-size: 16.5px; max-width: 680px; margin: 12px 0 0; }
+
+  /* soft intro: three points on a line, a dot drifting along it */
+  .flow { display: grid; grid-template-columns: auto 1fr auto 1fr auto; align-items: start; gap: 0 14px; margin: 40px 0 44px; }
+  .node { position: relative; padding-top: 22px; max-width: 230px; }
+  .node .pt { position: absolute; top: 0; left: 0; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--accent); background: var(--bg); }
+  .node.hold .pt { background: var(--accent); }
+  .node h3 { font-size: 14.5px; font-weight: 500; margin-bottom: 3px; }
+  .node p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .link { position: relative; height: 1px; margin-top: 5px; background: var(--line); overflow: visible; }
+  .link i { position: absolute; top: -2px; left: 0; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: drift 3.6s ease-in-out infinite; }
+  .link.second i { animation-delay: 1.8s; }
+  @keyframes drift { 0% { left: 0; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { left: calc(100% - 5px); opacity: 0; } }
+  .intro .rise { animation: rise .7s ease backwards; }
+  .rise:nth-child(1) { animation-delay: .05s } .rise:nth-child(2) { animation-delay: .25s } .rise:nth-child(3) { animation-delay: .35s }
+  .rise:nth-child(4) { animation-delay: .55s } .rise:nth-child(5) { animation-delay: .65s }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .link i, .intro .rise { animation: none; } .link i { left: 50%; opacity: .7; } }
+  @media (max-width: 700px) {
+    header { padding-top: 36px; } h1 { font-size: 26px; }
+    .flow { grid-template-columns: 1fr; gap: 0; margin: 28px 0 32px; }
+    .node { padding-top: 0; padding-left: 24px; max-width: none; }
+    .node .pt { top: 5px; }
+    .link { width: 1px; height: 28px; margin: 6px 0 6px 5px; }
+    .link i { top: 0; left: -2px; animation-name: drift-v; }
+    @keyframes drift-v { 0% { top: 0; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { top: calc(100% - 5px); opacity: 0; } }
+  }
+
+  /* ---- layout ---- */
+  .layout { display: grid; grid-template-columns: 312px minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  .panel { background: var(--surface); border-radius: var(--radius); }
+  .section { padding: 26px 0 10px; border-top: 1px solid var(--line); }
+  .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px 16px; flex-wrap: wrap; }
+  .desc { color: var(--muted); font-size: 13.5px; margin: 2px 0 0; }
+
+  /* ---- controls ---- */
+  .controls { position: sticky; top: 16px; padding: 6px 0; border: 1px solid var(--line); }
+  .controls { max-height: calc(100vh - 32px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  @media (max-width: 900px) { .controls { position: static; max-height: none; overflow: visible; } }
+  .group { padding: 14px 18px; margin: 0; }
+  .group + .group { border-top: 1px solid var(--line); }
+  .group-title { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--muted); margin-bottom: 8px; }
+  .group-title span { font-weight: 400; }
+
+  /* one row per setting: name on the left, value on the right */
+  .line { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; }
+  .line label { font-size: 14px; flex: 1; cursor: pointer; }
+  .line label small { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; }
+  .line input[type=number], .line select { width: 96px; padding: 6px 10px; font: inherit; font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; transition: border-color .15s; }
+  .line input.wide { width: 112px; }
+  .line input:hover, .line select:hover { border-color: var(--axis); }
+  .line input[type=number]:focus, .line select:focus { outline: none; border-color: var(--accent); }
+  input[type=number] { appearance: textfield; -moz-appearance: textfield; }
+  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { appearance: none; margin: 0; }
+
+  .switch { appearance: none; flex: none; position: relative; width: 38px; height: 22px; margin: 0; border-radius: 11px; background: var(--axis); cursor: pointer; transition: background .15s; }
+  .switch::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: transform .15s, background .15s; }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::before { transform: translateX(16px); background: var(--accent-ink); }
+  .switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .presets { display: grid; gap: 4px; margin: 0 -10px; }
+  .presets button { text-align: left; padding: 8px 10px; border-radius: 9px; border-color: transparent; background: transparent; font-size: 14px; }
+  .presets button:hover { background: var(--surface-2); border-color: transparent; }
+  .presets button small { display: block; color: var(--muted); font-weight: 400; font-size: 12.5px; }
+  .presets button.active { background: var(--accent-soft); }
+
+  .more { padding: 0; }
+  .more summary { padding: 14px 18px; font-size: 14px; font-weight: 400; color: var(--muted); }
+  .more summary:hover { color: var(--text); }
+  .more[open] summary { margin: 0; }
+  .more .field { padding: 0 18px 16px; }
+  .more > .hint { padding: 0 18px 12px; }
+  .sub-title { font-size: 14px; margin-bottom: 8px; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 4px 0 0; line-height: 1.45; }
+  .hint:empty { display: none; }
+  .segmented { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; }
+  .segmented label { cursor: pointer; }
+  .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+  .segmented span { display: block; padding: 5px 8px; border-radius: 6px; text-align: center; font-size: 13px; color: var(--muted); transition: background .15s, color .15s; }
+  .segmented input:checked + span { background: var(--line); color: var(--text); }
+  .segmented input:focus-visible + span { outline: 2px solid var(--accent); }
+  .muted { color: var(--muted); font-size: 12.5px; }
+
+  button { font: inherit; font-size: 13.5px; font-weight: 500; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; transition: border-color .15s, background .15s; }
+  button:hover { border-color: var(--axis); background: var(--surface-2); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.plain { border: none; background: none; padding: 0 4px; color: var(--muted); text-decoration: underline; font-weight: 400; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.primary:hover { filter: brightness(1.05); background: var(--accent); }
+
+  .events { display: grid; gap: 8px; margin-bottom: 8px; } .events:empty { display: none; }
+  .event { padding: 4px 10px; border-radius: 9px; background: var(--surface-2); }
+  .event .line { min-height: 38px; } .event .line input { background: var(--surface); }
+  .event [data-k=note] { display: block; padding-bottom: 8px; color: var(--busy); }
+  .event [data-k=note]:empty { display: none; }
+
+  /* ---- results ---- */
+  .summary { margin: 4px 0 26px; font-size: 17px; color: var(--muted); line-height: 1.55; min-height: 3.1em; } /* room for two lines */
+  @media (max-width: 700px) { .summary { min-height: 7.75em; } }
+  .summary b { color: var(--text); font-weight: 500; }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 28px; padding: 22px 0 26px; margin: 0; border-top: 1px solid var(--line); }
+  .card { padding: 0; }
+  .card .k { font-size: 11.5px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .card .v { font-size: 24px; font-weight: 500; margin: 5px 0 3px; letter-spacing: -0.01em; white-space: nowrap; }
+  .card .sub { font-size: 12.5px; color: var(--muted); line-height: 1.4; min-height: 2.8em; }
+  @media (min-width: 1440px) { .stats { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 20px; } .card .v { font-size: 22px; } }
+  @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; } .card .v { font-size: 20px; } }
+
+  .chart-block { padding: 0 0 8px; }
+  .chart-block + .chart-block { margin-top: 26px; }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px 16px; flex-wrap: wrap; }
+  .legend { display: flex; gap: 16px; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+  .sw { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .sw.dash { background: repeating-linear-gradient(90deg, var(--accent) 0 6px, transparent 6px 10px) !important; }
+  .chart-wrap { position: relative; margin-top: 8px; }
+  svg.chart { display: block; width: 100%; touch-action: none; user-select: none; cursor: crosshair; }
+  .grid line { stroke: var(--grid); }
+  .tick { fill: var(--muted); font-size: 11.5px; }
+  .axis { stroke: var(--axis); }
+  .crosshair { stroke: var(--axis); stroke-dasharray: 3 3; }
+  .marker { stroke: var(--axis); stroke-dasharray: 2 4; }
+  .marker-label { fill: var(--muted); font-size: 11px; }
+  .brush { fill: var(--accent); opacity: .12; }
+  .tip { position: absolute; display: none; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 8px 11px; font-size: 12.5px; box-shadow: 0 6px 20px rgba(0,0,0,.14); white-space: nowrap; z-index: 2; }
+  .tip-h { font-weight: 600; margin-bottom: 4px; }
+  .toolbar { display: flex; gap: 4px 6px; flex-wrap: wrap; align-items: center; padding: 8px 0 0; font-size: 12.5px; }
+  .toolbar button { border-color: transparent; background: transparent; color: var(--muted); padding: 6px 10px; font-size: 12.5px; }
+  .toolbar button:hover { color: var(--text); background: var(--surface-2); border-color: transparent; }
+  .toolbar button:last-child { margin-right: -10px; }
+  .badge { min-width: 262px; font-size: 12.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 7px; margin-right: 6px; }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--busy); transition: background .2s; }
+  .badge.ok::before { background: var(--ok); } .badge.err::before { background: var(--err); } .badge.err { color: var(--err); }
+
+  .table-wrap { overflow-x: auto; margin-top: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: right; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th:first-child, td:first-child { text-align: left; padding-left: 0; }
+  th:last-child, td:last-child { padding-right: 0; }
+  th:nth-child(2), td:nth-child(2) { text-align: left; }
+  th { font-weight: 500; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  td .muted { display: block; font-size: 12px; }
+  tbody { transition: opacity .15s; } tbody.stale { opacity: .45; }
+  @media (min-width: 1200px) { table { table-layout: fixed; } }
+
+  footer { color: var(--muted); font-size: 13.5px; padding: 32px 24px 56px; }
+  footer p { margin: 10px 0; max-width: 72ch; }
+  details { margin-bottom: 18px; }
+  details summary { cursor: pointer; font-weight: 500; color: var(--text); font-size: 15px; }
+  details summary::marker { color: var(--muted); }
+  details[open] summary { margin-bottom: 4px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
+</style>
+</head>
+<body>
+<script>/* fade the intro in only when the page is visible, so nothing can stay hidden if animations never run */
+if (document.visibilityState === 'visible' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  document.body.classList.add('intro');
+  setTimeout(() => document.body.classList.remove('intro'), 1600); // the fades are over by then; if they stalled, this shows the text anyway
+}</script>
+<header>
+  <div class="eyebrow">Zcash · ZIP 237</div>
+  <h1>What happens to ZEC that leaves circulation?</h1>
+  <p class="lede rise">Since NU7, Zcash keeps ZEC that leaves circulation in a balance called the <strong>Network Sustainability Mechanism</strong>, and from 2031 pays it back to miners on top of the halving schedule. This page runs that rule block by block, with the assumptions you choose.</p>
+  <div class="flow" aria-label="How ZIP 237 works">
+    <div class="node rise"><span class="pt"></span><h3>ZEC leaves circulation</h3><p>60% of fees, voluntary removals, the 50,000 ZEC from ZCG</p></div>
+    <div class="link rise"><i></i></div>
+    <div class="node hold rise"><span class="pt"></span><h3>It waits in the NSM balance</h3><p>Nothing is paid out until early 2031</p></div>
+    <div class="link second rise"><i></i></div>
+    <div class="node rise"><span class="pt"></span><h3>It returns to miners, slowly</h3><p>0.00001375% of the balance per block, on top of the scheduled subsidy</p></div>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="panel controls" aria-label="Assumptions">
+    <div class="group">
+      <h2 class="group-title">Scenario</h2>
+      <div class="presets">
+        <button type="button" data-preset="zip">100 ZEC a day <small>The rate ZIP 237's old graphs assumed</small></button>
+        <button type="button" data-preset="today">Today's chain <small id="live-status" aria-live="polite">Live balance and current fees</small></button>
+        <button type="button" data-preset="none">No removals <small>Only the starting balance is paid out</small></button>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2 class="group-title">Removed per day <span>ZEC</span></h2>
+      <div class="line"><label for="removal">Flat amount</label><input id="removal" type="number" inputmode="decimal" min="0" step="any"></div>
+      <div class="line"><label for="fees">Transaction fees</label><input id="fees" type="number" inputmode="decimal" min="0" step="any"></div>
+      <div class="line"><label for="burn">Voluntary, from NU8</label><input id="burn" type="number" inputmode="decimal" min="0" step="any"></div>
+    </div>
+
+    <div class="group">
+      <div class="line"><label for="zip1018">ZCG's one-time removal<small id="zip1018-date"></small></label><input id="zip1018" type="checkbox" role="switch" class="switch"></div>
+      <div class="line"><label for="end">Show until</label>
+        <select id="end">
+          <option>2035</option><option>2040</option><option>2050</option><option>2060</option>
+          <option>2080</option><option>2100</option><option>2140</option>
+        </select>
+      </div>
+    </div>
+
+    <details class="group more" id="more">
+      <summary>More options</summary>
+      <div class="field">
+        <div class="sub-title">Start from</div>
+        <div class="segmented">
+          <label><input type="radio" name="start" value="spec"><span>NU7 activation</span></label>
+          <label><input type="radio" name="start" value="live"><span>Latest block</span></label>
+        </div>
+      </div>
+      <div class="field">
+        <div class="line"><label for="zip1018-height">ZCG removal block</label><input id="zip1018-height" type="number" step="1" class="wide"></div>
+        <p class="hint">ZIP 1018 sets a deadline 30 days after NU8. The default is that day.</p>
+      </div>
+      <div class="field">
+        <div class="sub-title">Other one-time removals</div>
+        <div class="events" id="events"></div>
+        <button type="button" id="add-event">Add a removal</button>
+      </div>
+      <p class="hint" id="fees-hint"></p>
+    </details>
+  </aside>
+
+  <section>
+    <p class="summary" id="summary" aria-live="polite"></p>
+    <div class="stats" id="stats"></div>
+
+    <div class="section">
+      <div class="chart-block">
+        <div class="chart-head">
+          <div><h2>Block subsidy</h2><p class="desc">What a miner receives per block, with and without the reissued ZEC.</p></div>
+          <div class="legend"><span><span class="sw" style="background:var(--series2)"></span>Halving schedule only</span><span><span class="sw dash"></span>With ZIP 237</span></div>
+        </div>
+        <div class="chart-wrap" id="chart-subsidy"></div>
+      </div>
+      <div class="chart-block">
+        <div class="chart-head">
+          <div><h2>NSM balance</h2><p class="desc">ZEC removed from circulation and not yet reissued.</p></div>
+          <div class="legend"><span><span class="sw" style="background:var(--accent)"></span>NSM Value Balance</span></div>
+        </div>
+        <div class="chart-wrap" id="chart-balance"></div>
+      </div>
+      <div class="toolbar">
+        <span id="exact-badge" class="badge busy">preview</span>
+        <span style="flex:1"></span>
+        <span class="muted" style="margin-right:6px">Drag to zoom · double-click to reset</span>
+        <button type="button" id="reset-zoom">Reset zoom</button>
+        <button type="button" id="share">Copy link</button>
+        <button type="button" id="dl-svg">Download SVGs</button>
+        <button type="button" id="dl-csv">Download CSV</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><div><h2>Per halving period</h2><p class="desc">Totals for each halving period, in ZEC.</p></div></div>
+      <div class="table-wrap">
+      <table>
+        <thead><tr><th title="Number of halvings before this period">Halvings so far</th><th>Period starts</th><th>Schedule only</th><th>With ZIP 237</th><th>Difference</th><th>Removed in period</th></tr></thead>
+        <tbody id="periods"></tbody>
+      </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <details>
+    <summary>How this is computed</summary>
+    <p>Block by block, with integer zatoshi: <code>NSMValueBalance(h) = NSMValueBalance(h−1) − AdditionalBlockSubsidy(h) + NSMValueRemoved(h)</code>, and <code>AdditionalBlockSubsidy(h) = ceiling(1375/10^10 · NSMValueBalance(h−1))</code> from block 8,939,664 on. The balance is 368.58445520 ZEC after block 3,543,404, just before NU7 activates; blocks are 25 seconds apart from NU7 on (ZIP 218).</p>
+    <p>The engine reproduces the values ZIP 237 and ZIP 259 state (reissuance heights, the subsidies around them, the seed, the closed-form constants, the 0.68 ZEC cap shortfall), and was compared with Zebra's own subsidy code (commit 6321853): 61,776 values, no differences. While you change inputs, a day-by-day preview is drawn first, then replaced by the exact result.</p>
+    <p>Dates after the last observed block assume exactly 25 seconds per block. Removal rates are assumptions you choose, not forecasts.</p>
+    <p>Live data (block, NSM balance, issued supply, fees) comes from Blockchair. Before it is used, the page checks that issued supply plus the NSM balance equals the total scheduled subsidy at that block, which consensus guarantees. The fee figure from NU7 to NU8 is the sum of all fees in blocks 3,543,405 to 3,684,999 (80.07 ZEC over 141,595 blocks); the NSM grew by 60% of it, as ZIP 235 requires.</p>
+  </details>
+  <p>Specs: <a href="https://zips.z.cash/zip-0237">ZIP 237</a>, <a href="https://zips.z.cash/zip-0235">ZIP 235</a>, <a href="https://zips.z.cash/zip-0233">ZIP 233</a>, <a href="https://zips.z.cash/zip-1018">ZIP 1018</a>, <a href="https://zips.z.cash/zip-0218">ZIP 218</a>, <a href="https://zips.z.cash/zip-0259">ZIP 259</a>. Inspired by zooko's <a href="https://zooko.github.io/zcash-network-sustainability-simulator/">Issuance Simulator</a>.</p>
+  <p>Independent project, not affiliated with Shielded Labs or the Zcash Foundation. <a href="https://github.com/erenyegit/zip237-sim">Source code</a>.</p>
+</footer>
+
+<script type="module" src="web/app.js?v=54"></script>
+</body>
+</html>
