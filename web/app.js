@@ -380,6 +380,30 @@ async function fetchRecentBlock(tip) {
   throw new Error(`no data for blocks ${tip - TIP_LOOKBACK + 1} to ${tip}`);
 }
 
+async function fetchFromBlockchair() {
+  const stats = await (await fetch('https://api.blockchair.com/zcash/stats')).json();
+  return fetchRecentBlock(stats.data.best_block_height);
+}
+
+// ZecBlock returns the balances at its tip, but not the block time, so that takes a second request.
+async function fetchFromZecBlock() {
+  const api = 'https://api.zecblock.com/v1';
+  const { data: info } = await (await fetch(`${api}/network/blockchain-info`)).json();
+  const { data: header } = await (await fetch(`${api}/blocks/${info.blocks}`)).json();
+  const time = Number(header.timestamp);
+  if (!Number.isSafeInteger(time)) throw new Error(`no time for block ${info.blocks}`);
+  return { h: info.blocks, block: { time, nsmValueBalance: info.nsmValueBalance, chainSupply: info.chainSupply } };
+}
+
+async function fetchTip() {
+  try {
+    return await fetchFromBlockchair();
+  } catch (err) {
+    console.warn('Blockchair:', err);
+    return fetchFromZecBlock();
+  }
+}
+
 // Fetch again when the data on the page is more than two minutes old; keep the old data if that fails.
 const LIVE_MAX_AGE = 120_000;
 async function freshLive() {
@@ -394,8 +418,7 @@ async function fetchLive() {
   const st = $('live-status');
   st.textContent = 'Getting the latest block…';
   try {
-    const stats = await (await fetch('https://api.blockchair.com/zcash/stats')).json();
-    const { h, block: b } = await fetchRecentBlock(stats.data.best_block_height);
+    const { h, block: b } = await fetchTip();
     const nsm = b.nsmValueBalance.chainValueZat;
     const issued = b.chainSupply.chainValueZat;
     // Consensus identity: issued supply + NSM balance = all scheduled subsidy so far.
