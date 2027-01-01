@@ -11,7 +11,9 @@ const R = nsmReissuanceHeight(net);
 // ZIP 1018 deadline: 30 days (wall clock) after Mainnet reached NU8; the block expected then.
 const NU8_TIME = TIME_ANCHORS.mainnet.find((a) => a.height === net.nu8).time;
 const ZIP1018_DEFAULT_HEIGHT = timeToHeight(NU8_TIME + 30 * 86400e3, TIME_ANCHORS.mainnet);
-const FEES_HINT = 'Fees on chain averaged 1.95 ZEC a day from NU7 to NU8';
+// Sum of all fees in blocks 3,543,405 to 3,684,999, per day. Used when the last 7 days cannot be loaded.
+const FEES_AVERAGE = 1.95;
+const FEES_HINT = `Fees on chain averaged ${FEES_AVERAGE} ZEC a day from NU7 to NU8`;
 const COLORS = { schedule: '#9a938d', zip237: '#eab309' }; // the page's gray and amber
 
 // ---------- state ----------
@@ -351,7 +353,7 @@ $('add-event').addEventListener('click', () => {
 const PRESETS = {
   zip: { ...DEFAULTS },
   none: { ...DEFAULTS, removal: 0 },
-  today: { ...DEFAULTS, removal: 0, fees: 1, burn: 0, zip1018: true, start: 'live' },
+  today: { ...DEFAULTS, removal: 0, fees: FEES_AVERAGE, burn: 0, zip1018: true, start: 'live' },
 };
 for (const b of document.querySelectorAll('[data-preset]')) {
   b.addEventListener('click', async () => {
@@ -371,9 +373,12 @@ for (const b of document.querySelectorAll('[data-preset]')) {
 // Blockchair can report a new tip before it can serve that block; it then answers with empty data.
 // Step back one block at a time instead of failing.
 const TIP_LOOKBACK = 5;
+// A source that stays silent counts as failed, so the backup gets its turn.
+const FETCH_TIMEOUT = 6000;
+const getJson = async (url) => (await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT) })).json();
 async function fetchRecentBlock(tip) {
   for (let h = tip; h > tip - TIP_LOOKBACK; h--) {
-    const raw = await (await fetch(`https://api.blockchair.com/zcash/raw/block/${h}`)).json();
+    const raw = await getJson(`https://api.blockchair.com/zcash/raw/block/${h}`);
     const block = raw.data?.[String(h)]?.decoded_raw_block;
     if (block) return { h, block };
   }
@@ -381,15 +386,15 @@ async function fetchRecentBlock(tip) {
 }
 
 async function fetchFromBlockchair() {
-  const stats = await (await fetch('https://api.blockchair.com/zcash/stats')).json();
+  const stats = await getJson('https://api.blockchair.com/zcash/stats');
   return fetchRecentBlock(stats.data.best_block_height);
 }
 
 // ZecBlock returns the balances at its tip, but not the block time, so that takes a second request.
 async function fetchFromZecBlock() {
   const api = 'https://api.zecblock.com/v1';
-  const { data: info } = await (await fetch(`${api}/network/blockchain-info`)).json();
-  const { data: header } = await (await fetch(`${api}/blocks/${info.blocks}`)).json();
+  const { data: info } = await getJson(`${api}/network/blockchain-info`);
+  const { data: header } = await getJson(`${api}/blocks/${info.blocks}`);
   const time = Number(header.timestamp);
   if (!Number.isSafeInteger(time)) throw new Error(`no time for block ${info.blocks}`);
   return { h: info.blocks, block: { time, nsmValueBalance: info.nsmValueBalance, chainSupply: info.chainSupply } };
@@ -400,7 +405,7 @@ async function fetchTip() {
     return await fetchFromBlockchair();
   } catch (err) {
     console.warn('Blockchair:', err);
-    return fetchFromZecBlock();
+    return { ...await fetchFromZecBlock(), blockchairSilent: err.name === 'TimeoutError' };
   }
 }
 
@@ -418,19 +423,22 @@ async function fetchLive() {
   const st = $('live-status');
   st.textContent = 'Getting the latest block…';
   try {
-    const { h, block: b } = await fetchTip();
+    const { h, block: b, blockchairSilent } = await fetchTip();
     const nsm = b.nsmValueBalance.chainValueZat;
     const issued = b.chainSupply.chainValueZat;
     // Consensus identity: issued supply + NSM balance = all scheduled subsidy so far.
     if (!Number.isSafeInteger(nsm) || !Number.isSafeInteger(issued) || BigInt(nsm) + BigInt(issued) !== cumulativeScheduled(h, net)) {
       throw new Error(`block ${h}: supply plus NSM balance does not match the subsidy schedule`);
     }
+    // Only Blockchair has the fee sum. Skip it after a timeout, so nobody waits for a second one.
     let feesPerDay = null;
-    try {
+    if (!blockchairSilent) try {
       const n = 7 * BLOCKS_PER_DAY_NU7;
-      const agg = await (await fetch(`https://api.blockchair.com/zcash/blocks?a=sum(fee_total),count()&q=id(${h - n + 1}..${h})`)).json();
+      const agg = await getJson(`https://api.blockchair.com/zcash/blocks?a=sum(fee_total),count()&q=id(${h - n + 1}..${h})`);
       const row = agg.data[0];
-      if (row['count()'] === n) feesPerDay = row['sum(fee_total)'] / n * BLOCKS_PER_DAY_NU7 / COIN;
+      const count = row['count()'];
+      // Near the tip Blockchair can miss a block or briefly count a replaced one, so allow 1%.
+      if (Math.abs(count - n) <= n / 100) feesPerDay = row['sum(fee_total)'] / count * BLOCKS_PER_DAY_NU7 / COIN;
     } catch { /* fee measurement is optional */ }
     live = { height: h, time: b.time * 1000, nsm, issued, feesPerDay, fetchedAt: Date.now() };
     showLive();
@@ -454,7 +462,8 @@ function assumptionText() {
   const parts = [];
   const from = state.start === 'live' && live ? `from block ${int(live.height + 1)}` : 'from NU7 activation';
   if (state.removal) parts.push(`${state.removal} ZEC/day removed ${from}`);
-  if (state.fees) parts.push(`${state.fees} ZEC/day in fees (60% to the NSM)`);
+  const averageFees = state.start === 'live' && live && live.feesPerDay == null && state.fees === FEES_AVERAGE;
+  if (state.fees) parts.push(`${state.fees} ZEC/day in fees${averageFees ? ', the NU7 to NU8 average' : ''} (60% to the NSM)`);
   if (state.burn) parts.push(`${state.burn} ZEC/day ZIP 233 removals from NU8`);
   for (const e of activeEvents(startHeight())) parts.push(`${int(e.zec)} ZEC removed at block ${int(e.height)}${e.label === 'ZIP 1018' ? ' (ZIP 1018)' : ''}`);
   const start = state.start === 'live' && live ? "Starts from today's chain. " : '';

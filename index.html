@@ -310,12 +310,12 @@ if (document.visibilityState === 'visible' && !matchMedia('(prefers-reduced-moti
     <p>Block by block, with integer zatoshi: <code>NSMValueBalance(h) = NSMValueBalance(h−1) − AdditionalBlockSubsidy(h) + NSMValueRemoved(h)</code>, and <code>AdditionalBlockSubsidy(h) = ceiling(1375/10^10 · NSMValueBalance(h−1))</code> from block 8,939,664 on. The balance is 368.58445520 ZEC after block 3,543,404, just before NU7 activates; blocks are 25 seconds apart from NU7 on (ZIP 218).</p>
     <p>The engine reproduces the values ZIP 237 and ZIP 259 state (reissuance heights, the subsidies around them, the seed, the closed-form constants, the 0.68 ZEC cap shortfall), and was compared with Zebra's own subsidy code (commit 6321853): 61,776 values, no differences. While you change inputs, a day-by-day preview is drawn first, then replaced by the exact result.</p>
     <p>Dates after the last observed block assume exactly 25 seconds per block. Removal rates are assumptions you choose, not forecasts.</p>
-    <p>Live data (block, NSM balance, issued supply, fees) comes from Blockchair. If it does not answer, the block, NSM balance and issued supply come from ZecBlock. Before it is used, the page checks that issued supply plus the NSM balance equals the total scheduled subsidy at that block, which consensus guarantees. The fee figure from NU7 to NU8 is the sum of all fees in blocks 3,543,405 to 3,684,999 (80.07 ZEC over 141,595 blocks); the NSM grew by 60% of it, as ZIP 235 requires.</p>
+    <p>Live data (block, NSM balance, issued supply, fees) comes from Blockchair. If it does not answer, the block, NSM balance and issued supply come from ZecBlock. Before it is used, the page checks that issued supply plus the NSM balance equals the total scheduled subsidy at that block, which consensus guarantees. The fee figure from NU7 to NU8 is the sum of all fees in blocks 3,543,405 to 3,684,999 (80.07 ZEC over 141,595 blocks); the NSM grew by 60% of it, as ZIP 235 requires. Today's chain uses the fees of the last 7 days, or that NU7 to NU8 average when they cannot be loaded.</p>
   </details>
   <p>Specs: <a href="https://zips.z.cash/zip-0237">ZIP 237</a>, <a href="https://zips.z.cash/zip-0235">ZIP 235</a>, <a href="https://zips.z.cash/zip-0233">ZIP 233</a>, <a href="https://zips.z.cash/zip-1018">ZIP 1018</a>, <a href="https://zips.z.cash/zip-0218">ZIP 218</a>, <a href="https://zips.z.cash/zip-0259">ZIP 259</a>. Inspired by zooko's <a href="https://zooko.github.io/zcash-network-sustainability-simulator/">Issuance Simulator</a>.</p>
   <p>Independent project, not affiliated with Shielded Labs or the Zcash Foundation. <a href="https://github.com/erenyegit/zip237-sim">Source code</a>.</p>
 </footer>
 
-<script type="module" src="web/app.js?v=55"></script>
+<script type="module" src="web/app.js?v=57"></script>
 </body>
 </html>
