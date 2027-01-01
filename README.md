@@ -41,7 +41,7 @@ node src/cli.js --removal-per-day 0 --fees-per-day 2 --event 3788714:50000 --out
 python3 -m http.server 8237
 ```
 
-Then open http://127.0.0.1:8237. The page loads its font from Google Fonts, and asks Blockchair for chain data only when you choose to start from today's chain.
+Then open http://127.0.0.1:8237. The page loads its font from Google Fonts, and asks Blockchair (or ZecBlock, if Blockchair does not answer) for chain data only when you choose to start from today's chain.
 
 ## How it is checked
 
