@@ -14,11 +14,26 @@ function fmt(v, step) {
   return v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }
 
+// Break text into lines of at most `max` characters, at spaces.
+function wrap(text, max) {
+  const lines = [''];
+  for (const word of String(text).split(' ')) {
+    const last = lines[lines.length - 1];
+    if (last && last.length + 1 + word.length > max) lines.push(word);
+    else lines[lines.length - 1] = last ? `${last} ${word}` : word;
+  }
+  return lines;
+}
+
 /**
  * series: [{ name, color, x: number[] (years), y: number[], step?: boolean, dash?: string }]
  */
 export function lineChart({ title, subtitle, xLabel, yLabel, series, note, width = 960, height = 540, yMin }) {
-  const m = { top: subtitle ? 78 : 58, right: 28, bottom: note ? 108 : 64, left: 92 };
+  // A long subtitle gets more lines, and the image grows by the same amount.
+  const subtitleLines = subtitle ? wrap(subtitle, Math.floor((width - 120) / 6.7)) : [];
+  const extra = Math.max(0, subtitleLines.length - 1) * 18;
+  height += extra;
+  const m = { top: (subtitle ? 78 : 58) + extra, right: 28, bottom: note ? 108 : 64, left: 92 };
   const W = width - m.left - m.right;
   const H = height - m.top - m.bottom;
 
@@ -38,7 +53,7 @@ export function lineChart({ title, subtitle, xLabel, yLabel, series, note, width
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="Helvetica, Arial, sans-serif">`);
   out.push(`<rect width="100%" height="100%" fill="#ffffff"/>`);
   out.push(`<text x="${m.left}" y="30" font-size="19" font-weight="600" fill="#1a1a1a">${esc(title)}</text>`);
-  if (subtitle) out.push(`<text x="${m.left}" y="54" font-size="13.5" fill="#555">${esc(subtitle)}</text>`);
+  subtitleLines.forEach((line, i) => out.push(`<text x="${m.left}" y="${54 + i * 18}" font-size="13.5" fill="#555">${esc(line)}</text>`));
 
   // Grid and y ticks.
   for (let v = y0; v <= y1 + yStep / 2; v += yStep) {
